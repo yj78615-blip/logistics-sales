@@ -1,0 +1,4 @@
+config.toml
+data.db
+target/
+__pycache__/
