@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)] // Debug 없음: API 키가 로그에 찍히지 않게
 pub struct Config {
     pub db_path: PathBuf,
     pub anthropic_api_key: String,

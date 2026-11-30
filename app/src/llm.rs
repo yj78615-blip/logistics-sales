@@ -12,8 +12,8 @@ pub trait Llm {
     fn call_tool(&self, system: &str, user: &str, tool: &ToolSpec) -> Result<Value>;
 }
 
-fn client() -> Result<reqwest::blocking::Client> {
-    Ok(reqwest::blocking::Client::builder().timeout(Duration::from_secs(120)).build()?)
+fn client(secs: u64) -> Result<reqwest::blocking::Client> {
+    Ok(reqwest::blocking::Client::builder().timeout(Duration::from_secs(secs)).build()?)
 }
 
 fn head300(s: &str) -> String {
@@ -35,7 +35,7 @@ impl Llm for Claude {
             "tools": [{"name": tool.name, "description": tool.description, "input_schema": tool.input_schema}],
             "tool_choice": {"type": "tool", "name": tool.name},
         });
-        let resp = client()?
+        let resp = client(300)?
             .post("https://api.anthropic.com/v1/messages")
             .header("x-api-key", &self.api_key)
             .header("anthropic-version", "2023-06-01")
@@ -47,12 +47,26 @@ impl Llm for Claude {
         if !status.is_success() {
             bail!("Claude API 오류 {status}: {}", head300(&text));
         }
-        let v: Value = serde_json::from_str(&text).map_err(|_| anyhow!("Claude 응답 해석 실패: {}", head300(&text)))?;
-        v["content"]
+        Self::parse(&text)
+    }
+}
+
+impl Claude {
+    /// 잘린 응답(max_tokens)이나 객체가 아닌 tool 입력은 오류로 본다.
+    pub fn parse(resp: &str) -> Result<Value> {
+        let v: Value = serde_json::from_str(resp).map_err(|_| anyhow!("Claude 응답 해석 실패: {}", head300(resp)))?;
+        if v["stop_reason"] == "max_tokens" {
+            bail!("Claude 응답이 길이 제한(max_tokens)으로 잘림");
+        }
+        let input = v["content"]
             .as_array()
             .and_then(|a| a.iter().find(|b| b["type"] == "tool_use"))
             .map(|b| b["input"].clone())
-            .ok_or_else(|| anyhow!("Claude 응답에 tool_use 없음: {}", head300(&text)))
+            .ok_or_else(|| anyhow!("Claude 응답에 tool_use 없음: {}", head300(resp)))?;
+        if !input.is_object() {
+            bail!("Claude tool 입력이 객체가 아님: {}", head300(resp));
+        }
+        Ok(input)
     }
 }
 
@@ -82,7 +96,7 @@ impl Ollama {
 impl Llm for Ollama {
     fn call_tool(&self, system: &str, user: &str, tool: &ToolSpec) -> Result<Value> {
         let url = format!("{}/api/chat", self.url.trim_end_matches('/'));
-        let resp = client()?.post(&url).json(&self.body(system, user, tool)).send().map_err(|e| {
+        let resp = client(120)?.post(&url).json(&self.body(system, user, tool)).send().map_err(|e| {
             anyhow!("로컬 LLM(Ollama)에 연결할 수 없습니다. Ollama가 실행 중인지 확인하세요: {e}")
         })?;
         let status = resp.status();
@@ -95,19 +109,24 @@ impl Llm for Ollama {
 }
 
 #[cfg(test)]
-pub struct FakeLlm(pub std::sync::Mutex<std::collections::VecDeque<Result<Value>>>);
+pub struct FakeLlm {
+    pub replies: std::sync::Mutex<std::collections::VecDeque<Result<Value>>>,
+    /// 받은 user 메시지 (호출 순서대로)
+    pub prompts: std::sync::Mutex<Vec<String>>,
+}
 
 #[cfg(test)]
 impl FakeLlm {
     pub fn new(v: Vec<Result<Value>>) -> Self {
-        Self(std::sync::Mutex::new(v.into()))
+        Self { replies: std::sync::Mutex::new(v.into()), prompts: Default::default() }
     }
 }
 
 #[cfg(test)]
 impl Llm for FakeLlm {
-    fn call_tool(&self, _: &str, _: &str, _: &ToolSpec) -> Result<Value> {
-        self.0.lock().unwrap().pop_front().unwrap_or_else(|| Err(anyhow!("FakeLlm: 응답 소진")))
+    fn call_tool(&self, _: &str, user: &str, _: &ToolSpec) -> Result<Value> {
+        self.prompts.lock().unwrap().push(user.to_string());
+        self.replies.lock().unwrap().pop_front().unwrap_or_else(|| Err(anyhow!("FakeLlm: 응답 소진")))
     }
 }
 
@@ -127,6 +146,14 @@ fn ollama_body_uses_schema_as_format() {
 fn ollama_parse_reads_content_json_and_rejects_garbage() {
     assert_eq!(Ollama::parse(r#"{"message":{"content":"{\"a\":1}"}}"#).unwrap(), json!({"a":1}));
     assert!(Ollama::parse(r#"{"message":{"content":"not json"}}"#).is_err());
+}
+#[test]
+fn claude_parse_ok_missing_tool_use_and_max_tokens() {
+    let ok = r#"{"stop_reason":"tool_use","content":[{"type":"text","text":"x"},{"type":"tool_use","input":{"items":[]}}]}"#;
+    assert_eq!(Claude::parse(ok).unwrap(), json!({"items":[]}));
+    assert!(Claude::parse(r#"{"stop_reason":"end_turn","content":[{"type":"text","text":"x"}]}"#).is_err());
+    assert!(Claude::parse(r#"{"stop_reason":"max_tokens","content":[{"type":"tool_use","input":{"items":[]}}]}"#).is_err());
+    assert!(Claude::parse(r#"{"stop_reason":"tool_use","content":[{"type":"tool_use","input":"oops"}]}"#).is_err());
 }
 #[test]
 fn fake_llm_pops_in_order_then_errs() {

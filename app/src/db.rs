@@ -10,7 +10,9 @@ fn init(conn: Connection) -> Result<Connection> {
 }
 
 pub fn open(path: &Path) -> Result<Connection> {
-    init(Connection::open(path)?)
+    let conn = Connection::open(path)?;
+    conn.busy_timeout(std::time::Duration::from_secs(5))?;
+    init(conn)
 }
 
 #[cfg(test)]

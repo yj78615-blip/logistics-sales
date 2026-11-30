@@ -30,7 +30,25 @@ pub fn router(state: AppState) -> Router {
         .route("/products", post(create))
         .route("/products/{id}", get(show))
         .route("/products/{id}/recheck", post(recheck))
+        .layer(axum::middleware::from_fn(local_only))
         .with_state(state)
+}
+
+const ALLOWED_HOSTS: [&str; 2] = ["127.0.0.1:8787", "localhost:8787"];
+
+/// DNS 리바인딩·CSRF 방어: Host는 로컬 주소만, POST의 Origin은 (있으면) 로컬 주소만.
+async fn local_only(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let allowed = {
+        let h = |n: axum::http::HeaderName| req.headers().get(n).and_then(|v| v.to_str().ok());
+        let host_ok = h(axum::http::header::HOST).is_some_and(|v| ALLOWED_HOSTS.contains(&v));
+        let origin_ok = req.method() != axum::http::Method::POST
+            || h(axum::http::header::ORIGIN).is_none_or(|o| o.strip_prefix("http://").is_some_and(|o| ALLOWED_HOSTS.contains(&o)));
+        host_ok && origin_ok
+    };
+    if !allowed {
+        return (axum::http::StatusCode::FORBIDDEN, "허용되지 않은 요청").into_response();
+    }
+    next.run(req).await
 }
 
 struct AppErr(anyhow::Error);
@@ -134,7 +152,7 @@ fn run_check(s: &AppState, id: i64) -> anyhow::Result<()> {
             db::save_checklist(&conn, id, &items)?;
             db::set_error(&conn, id, None)?;
         }
-        Err(e) => db::set_error(&conn, id, Some(&e.to_string()))?,
+        Err(e) => db::set_error(&conn, id, Some(&format!("{e:#}")))?,
     }
     Ok(())
 }
@@ -249,10 +267,10 @@ mod tests {
         AppState { db_path: p, local: Arc::new(local), claude: Arc::new(claude), req: Arc::new(crate::required::RequiredItems { items: vec![] }) }
     }
     fn post_form(uri: &str, body: &str) -> Request<Body> {
-        Request::post(uri).header(header::CONTENT_TYPE, "application/x-www-form-urlencoded").body(Body::from(body.to_string())).unwrap()
+        Request::post(uri).header(header::HOST, "127.0.0.1:8787").header(header::CONTENT_TYPE, "application/x-www-form-urlencoded").body(Body::from(body.to_string())).unwrap()
     }
     async fn get_body(app: axum::Router, uri: &str) -> String {
-        let res = app.oneshot(Request::get(uri).body(Body::empty()).unwrap()).await.unwrap();
+        let res = app.oneshot(Request::get(uri).header(header::HOST, "localhost:8787").body(Body::empty()).unwrap()).await.unwrap();
         String::from_utf8(res.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap()
     }
 
@@ -270,6 +288,21 @@ mod tests {
         assert_eq!(res.status(), StatusCode::OK);
         let body = String::from_utf8(res.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap();
         assert!(body.contains("제품명과 설명을 입력하세요"));
+    }
+    #[tokio::test]
+    async fn bad_host_and_foreign_origin_rejected() {
+        let app = || router(test_state(FakeLlm::new(vec![Err(anyhow!("x"))]), FakeLlm::new(vec![])));
+        let evil_host = Request::get("/").header(header::HOST, "evil.com").body(Body::empty()).unwrap();
+        assert_eq!(app().oneshot(evil_host).await.unwrap().status(), StatusCode::FORBIDDEN);
+        let no_host = Request::get("/").body(Body::empty()).unwrap();
+        assert_eq!(app().oneshot(no_host).await.unwrap().status(), StatusCode::FORBIDDEN);
+        let mut evil = post_form("/products", "name=a&description=b");
+        evil.headers_mut().insert(header::ORIGIN, "http://evil.com".parse().unwrap());
+        assert_eq!(app().oneshot(evil).await.unwrap().status(), StatusCode::FORBIDDEN);
+        let mut good = post_form("/products", "name=a&description=b");
+        good.headers_mut().insert(header::ORIGIN, "http://localhost:8787".parse().unwrap());
+        assert_eq!(app().oneshot(good).await.unwrap().status(), StatusCode::SEE_OTHER);
+        assert_eq!(app().oneshot(post_form("/products", "name=a&description=b")).await.unwrap().status(), StatusCode::SEE_OTHER);
     }
     #[tokio::test]
     async fn html_is_escaped() {

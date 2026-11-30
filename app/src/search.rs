@@ -77,6 +77,17 @@ pub fn upcoming_change(c: &Connection, s: &Source, today: &str) -> Result<Option
     Ok(d.map(|d| format!("{d}부터 바뀜")))
 }
 
+/// HS 코드의 현재 관세율 행 (search와 같은 현재 버전 규칙: 날짜 <= today 중 최신).
+pub fn tariff_row(c: &Connection, code: &str, today: &str) -> Result<Option<Source>> {
+    Ok(c.query_row(
+        &format!("SELECT {COLS} FROM sources WHERE kind='관세율' AND article=?1 AND COALESCE(effective_date,published_date) <= ?2
+                  ORDER BY COALESCE(effective_date,published_date) DESC LIMIT 1"),
+        params![code, today],
+        row,
+    )
+    .optional()?)
+}
+
 pub fn hs_exists(c: &Connection, code: &str) -> Result<bool> {
     Ok(c.query_row("SELECT EXISTS(SELECT 1 FROM sources WHERE kind='관세율' AND article=?)", [code], |r| r.get(0))?)
 }
@@ -136,6 +147,8 @@ mod tests {
         let c = seeded();
         assert!(hs_exists(&c, "8509809000").unwrap());
         assert!(!hs_exists(&c, "0000.00.0000").unwrap());
+        assert_eq!(tariff_row(&c, "8509809000", "2026-11-30").unwrap().unwrap().id, "관세율:8509809000:2026-01-01");
+        assert!(tariff_row(&c, "8509809000", "2025-01-01").unwrap().is_none());
         let h = get_source(&c, "해설:품목분류해설:가습기:2025-06-01").unwrap().unwrap();
         assert_eq!(grade_label(&h), "해설 자료 (게시일 2025-06-01)");
         let l = get_source(&c, "법률:관세법:제241조:2020-01-01").unwrap().unwrap();

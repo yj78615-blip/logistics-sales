@@ -1,5 +1,5 @@
 //! 예시 제품 평가: 필수 key가 모두 있고 모든 인용이 기계 검증을 통과해야 통과.
-use crate::db::ChecklistItem;
+use crate::db::{ChecklistItem, Status};
 use crate::pipeline::Classification;
 use crate::required::RequiredItems;
 use crate::search::get_source;
@@ -45,7 +45,8 @@ pub fn score(conn: &Connection, case: &Case, cls: &Classification, items: &[Chec
     let missing_keys = req
         .for_types(&case.expected_types)
         .iter()
-        .filter(|r| !items.iter().any(|i| i.required_key.as_deref() == Some(r.key.as_str())))
+        // 누락 가능 항목만 있는 key는 누락으로 센다 (spec 7-1).
+        .filter(|r| !items.iter().any(|i| i.status != Status::PossiblyMissing && i.required_key.as_deref() == Some(r.key.as_str())))
         .map(|r| r.key.clone())
         .collect();
     let mut a = cls.types.clone();
@@ -124,7 +125,7 @@ pub fn run(conn: &Connection, llms: &crate::pipeline::Llms, req: &RequiredItems,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::{Category, Status};
+    use crate::db::Category;
     use crate::search::seeded;
 
     fn dummy() -> Case {
@@ -159,6 +160,15 @@ mod tests {
         assert!(!rep.missing_keys.contains(&"customs.declaration".to_string()));
         assert!(!rep.type_mismatch);
         assert!(!rep.passed());
+    }
+
+    #[test]
+    fn key_covered_only_by_possibly_missing_counts_as_missing() {
+        let case = Case { expected_types: vec!["전기용품".into()], ..dummy() };
+        let mut miss = item(Some("customs.declaration"), None, None);
+        miss.status = Status::PossiblyMissing;
+        let rep = score(&seeded(), &case, &cls(&["전기용품"]), &[miss], &req());
+        assert!(rep.missing_keys.contains(&"customs.declaration".to_string()));
     }
 
     #[test]

@@ -1,8 +1,8 @@
 use crate::db::{Category, ChecklistItem, Product, Status};
 use crate::llm::{Llm, ToolSpec};
 use crate::required::{RequiredItems, PRODUCT_TYPES};
-use crate::search::{hs_exists, search, upcoming_change, Source};
-use crate::verify::{ai_check, mechanical, DraftItem};
+use crate::search::{hs_exists, search, tariff_row, upcoming_change, Source};
+use crate::verify::{ai_check, clip, mechanical, DraftItem};
 use anyhow::{anyhow, Result};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -104,9 +104,17 @@ pub fn check_product(
             }
         }
     }
+    for code in &cl.hs_candidates {
+        if let Some(s) = tariff_row(conn, code, today)? {
+            if seen.insert(s.id.clone()) {
+                sources.push(s);
+            }
+        }
+    }
     let by_id: HashMap<String, Source> = sources.iter().map(|s| (s.id.clone(), s.clone())).collect();
 
     // 3. 생성
+    let needles: Vec<&str> = queries.iter().flat_map(|q| q.split_whitespace()).collect();
     let user = format!(
         "[제품]\n{}\n\n[분류] {}\nHS 후보: {}\n\n[전제] 법인, 일반과세자, 회사가 직접 수입자로 정식 통관, 온라인·오프라인 동시 판매\n\n[필수 항목 key]\n{}\n\n[근거]\n{}",
         product_info(p),
@@ -115,7 +123,7 @@ pub fn check_product(
         required.iter().map(|r| format!("{}: {}", r.key, r.action)).collect::<Vec<_>>().join("\n"),
         sources
             .iter()
-            .map(|s| format!("[{}] {} {} ({})\n{}", s.id, s.title, s.article, s.effective_date.as_deref().or(s.published_date.as_deref()).unwrap_or(""), s.text))
+            .map(|s| format!("[{}] {} {} ({})\n{}", s.id, s.title, s.article, s.effective_date.as_deref().or(s.published_date.as_deref()).unwrap_or(""), clip(&s.text, &needles)))
             .collect::<Vec<_>>()
             .join("\n\n")
     );
@@ -131,7 +139,8 @@ pub fn check_product(
     let v = llms.claude.call_tool(SYSTEM_GEN, &user, &tool).map_err(|e| anyhow!("체크리스트 생성 실패: {e}"))?;
     let keys: HashSet<&str> = required.iter().map(|r| r.key.as_str()).collect();
     // 깨진 항목은 건너뛴다 (아래 누락 대조가 필수 항목을 다시 잡는다).
-    let mut drafts: Vec<DraftItem> = v["items"].as_array().into_iter().flatten().filter_map(|x| serde_json::from_value(x.clone()).ok()).collect();
+    let raw = v["items"].as_array().ok_or_else(|| anyhow!("체크리스트 생성 실패: 응답에 items 목록 없음"))?;
+    let mut drafts: Vec<DraftItem> = raw.iter().filter_map(|x| serde_json::from_value(x.clone()).ok()).collect();
     for d in &mut drafts {
         if d.required_key.as_deref().is_some_and(|k| !keys.contains(k)) {
             d.required_key = None;
@@ -288,6 +297,19 @@ mod tests {
         assert_eq!(it.status, Status::NeedsCheck);
         assert!(it.status_reason.contains("근거 조문 없음") && it.status_reason.contains("엉뚱"));
         assert!(items.iter().any(|i| i.required_key.as_deref() == Some("customs.declaration") && i.status == Status::PossiblyMissing));
+    }
+    #[test]
+    fn generation_without_items_is_error() {
+        assert!(run(vec![classify(json!([]), json!([])), terms()], vec![Ok(json!({"foo": 1}))]).is_err());
+    }
+    #[test]
+    fn classified_hs_tariff_row_reaches_generation_prompt() {
+        let c = db();
+        c.execute("INSERT INTO sources(id,kind,title,article,text,published_date,url,fetched_at)
+                   VALUES('관세율:8516790000:2026-01-01','관세율','전열기기','8516790000','전열기기 / 기본세율 8%','2026-01-01','u','now')", []).unwrap();
+        let (l, cl) = (FakeLlm::new(vec![classify(json!([]), json!(["8516790000"])), terms()]), FakeLlm::new(vec![good_gen(), verdicts()]));
+        check_product(&c, &Llms { local: &l, claude: &cl }, &req(), &product(), "2026-11-30").unwrap();
+        assert!(cl.prompts.lock().unwrap()[0].contains("[관세율:8516790000:2026-01-01]"));
     }
     #[test]
     fn upcoming_change_filled() {

@@ -35,6 +35,20 @@ pub fn mechanical(item: &DraftItem, sources: &HashMap<String, Source>) -> Result
     Ok(())
 }
 
+/// 프롬프트에 넣는 근거 원문 한 건의 최대 글자 수. mechanical은 항상 전체 원문으로 검사한다.
+pub const MAX_SOURCE_CHARS: usize = 4000;
+
+/// 원문을 MAX_SOURCE_CHARS 글자로 자른다(글자 단위). 검색어가 있으면 처음 나온 위치 주변, 없으면 앞부분.
+pub fn clip(text: &str, needles: &[&str]) -> String {
+    let total = text.chars().count();
+    if total <= MAX_SOURCE_CHARS {
+        return text.to_string();
+    }
+    let hit = needles.iter().filter(|n| !n.is_empty()).filter_map(|n| text.find(n)).min().unwrap_or(0);
+    let start = text[..hit].chars().count().saturating_sub(MAX_SOURCE_CHARS / 4).min(total - MAX_SOURCE_CHARS);
+    text.chars().skip(start).take(MAX_SOURCE_CHARS).collect()
+}
+
 const SYSTEM: &str = "당신은 한국 법령 검토자다. 각 항목에 대해, 주어진 조문 원문만으로 항목의 '해야 할 일'이 뒷받침되는지 판정하라. 조문이 다른 상황을 말하거나 내용이 일부만 맞으면 supported=false. 추측하지 말라.";
 
 pub fn ai_check(llm: &dyn Llm, pairs: &[(&DraftItem, &Source)]) -> Vec<Result<(), String>> {
@@ -58,7 +72,7 @@ pub fn ai_check(llm: &dyn Llm, pairs: &[(&DraftItem, &Source)]) -> Vec<Result<()
 설명: {}
 [조문 원문] {} {}
 {}
-", it.action, it.explanation, s.title, s.article, s.text)
+", it.action, it.explanation, s.title, s.article, clip(&s.text, &[it.quote.as_deref().unwrap_or("")]))
         })
         .collect::<Vec<_>>()
         .join("
@@ -110,6 +124,20 @@ mod tests {
         assert!(r[0].is_ok() && r[1].is_err());
         let llm = FakeLlm::new(vec![Err(anyhow!("429"))]);
         assert!(ai_check(&llm, &[(&a, &s)])[0].as_ref().unwrap_err().starts_with("AI 검증 실패"));
+    }
+    #[test] fn clip_caps_chars_multibyte_safe_and_windows_on_term() {
+        let short = "가".repeat(10);
+        assert_eq!(clip(&short, &["x"]), short);
+        let long = format!("{}목표문장{}", "가".repeat(6000), "나".repeat(3000));
+        let head = clip(&long, &["없는말"]);
+        assert_eq!(head.chars().count(), MAX_SOURCE_CHARS);
+        assert!(head.starts_with("가가"));
+        let win = clip(&long, &["없는말", "목표문장"]);
+        assert_eq!(win.chars().count(), MAX_SOURCE_CHARS);
+        assert!(win.contains("목표문장"));
+        let tail = clip(&format!("{}끝", "다".repeat(5000)), &["끝"]);
+        assert_eq!(tail.chars().count(), MAX_SOURCE_CHARS);
+        assert!(tail.ends_with('끝'));
     }
     #[test] fn ai_check_unsupported_and_bad_indexes() {
         let (a, s) = (draft(Some("s1"), None), source("s1", "x"));
