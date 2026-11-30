@@ -43,3 +43,12 @@ def test_appendix_empty_link_falls_back():
         "/LSW/flDownload.do?flSeq=1&amp;flNm=sample.pdf", "")
     apx = [r for r in parse_law(xml, kind="시행규칙") if r.kind == "별표"]
     assert apx[0].url == "https://www.law.go.kr/법령/관세법/별표 1"
+
+
+def test_appendix_branch_number_and_non_numeric_skipped():
+    extra = ("<별표단위><별표번호>0001</별표번호><별표가지번호>02</별표가지번호><별표제목>가지 별표</별표제목></별표단위>"
+             "<별표단위><별표번호>가</별표번호><별표제목>이상한 별표</별표제목></별표단위></별표>")
+    xml = read_fixture("law_sample.xml").replace("</별표>", extra)
+    apx = {r.article: r for r in parse_law(xml, kind="시행규칙") if r.kind == "별표"}
+    assert set(apx) == {"별표 1", "별표 1의2"}
+    assert apx["별표 1의2"].id == "별표:001556:별표 1의2:2024-01-01"

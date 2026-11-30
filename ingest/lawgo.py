@@ -44,7 +44,10 @@ def parse_law(xml: str, kind: str) -> list[Row]:
         rows.append(Row(f"{kind}:{law_id}:{article}:{eff}", kind, title, article, text, eff, pub,
                         f"https://www.law.go.kr/법령/{title}/{article}"))
     for b in root.iterfind("별표/별표단위"):
-        article = f"별표 {int(_t(b, '별표번호'))}"
+        num, branch = _t(b, "별표번호"), _t(b, "별표가지번호")
+        if not num.isdigit() or (branch and not branch.isdigit()):
+            continue
+        article = f"별표 {int(num)}" + (f"의{int(branch)}" if branch and int(branch) else "")
         link = _t(b, "별표서식PDF파일링크")
         url = ("https://www.law.go.kr" + link if link.startswith("/")
                else link or f"https://www.law.go.kr/법령/{title}/{article}")

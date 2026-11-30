@@ -45,3 +45,34 @@ def test_doc_and_tariff(tmp_path):
                        {"name": "local", "type": "doc", "path": str(FIX / "nts_guide.html"), "published_date": "2025-01-01"},
                        {"name": "관세율", "type": "tariff", "hs_prefixes": ["84"]}], {"unipass_key": "k"}, f)
     assert all(v.startswith("ok:") and v != "ok:0" for v in r.values()), r
+
+
+def test_reingest_removes_deleted_article(tmp_path):
+    conn = connect(str(tmp_path / "t.db"))
+    src = [{"name": "관세법", "type": "law", "kind": "법률"}]
+    xml = read_fixture("law_sample.xml")
+    pdf = lambda u: b""
+    assert refresh(conn, src, {"law_oc": "x"}, {"law": lambda n, oc: xml, "pdf": pdf})["관세법"].startswith("ok:")
+    assert conn.execute("select count(*) from sources where article='제241조'").fetchone()[0] == 1
+    deleted = xml.replace("<조문내용>제241조(수출입의 신고)</조문내용>", "<조문내용>제241조 삭제 &lt;2025. 1. 1.&gt;</조문내용>")
+    assert refresh(conn, src, {"law_oc": "x"}, {"law": lambda n, oc: deleted, "pdf": pdf})["관세법"].startswith("ok:")
+    assert conn.execute("select count(*) from sources where article='제241조'").fetchone()[0] == 0
+    assert conn.execute("select count(*) from sources where article='제12조의2'").fetchone()[0] == 1
+
+
+def test_reingest_tariff_removes_missing_codes_in_prefix(tmp_path):
+    conn = connect(str(tmp_path / "t.db"))
+    for hs in ("8500000000", "9500000000"):
+        upsert_source(conn, Row(f"관세율:{hs}:2020-01-01", "관세율", "x", hs, "t", None, "2020-01-01", "u"))
+    conn.commit()
+    src = [{"name": "관세율", "type": "tariff", "hs_prefixes": ["85"]}]
+    assert refresh(conn, src, {"unipass_key": "k"}, {"tariff": lambda p, k: read_fixture("tariff_sample.xml")})["관세율"] == "ok:2"
+    arts = {a for (a,) in conn.execute("select article from sources")}
+    assert arts == {"8517130000", "8517620000", "9500000000"}
+
+
+def test_source_with_no_rows_is_error(tmp_path):
+    conn = connect(str(tmp_path / "t.db"))
+    empty = "<법령><기본정보><법령ID>1</법령ID><법령명_한글>관세법</법령명_한글></기본정보></법령>"
+    r = refresh(conn, [{"name": "관세법", "type": "law", "kind": "법률"}], {"law_oc": "x"}, {"law": lambda n, oc: empty})
+    assert r["관세법"] == "error:no rows"

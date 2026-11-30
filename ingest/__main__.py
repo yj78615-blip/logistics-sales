@@ -1,4 +1,5 @@
 import argparse
+import json
 import sys
 import tomllib
 import urllib.request
@@ -53,14 +54,35 @@ def _rows(src, cfg, f):
     raise ValueError(f"unknown type {t}")
 
 
+def _prune(conn, src, rows):
+    """Drop rows that vanished from the source (removed articles/sections/HS codes)."""
+    t = src["type"]
+    if t == "tariff":
+        keep = json.dumps([r.article for r in rows])
+        for p in src["hs_prefixes"]:
+            conn.execute("DELETE FROM sources WHERE kind='관세율' AND substr(article, 1, ?) = ?"
+                         " AND article NOT IN (SELECT value FROM json_each(?))", (len(p), p, keep))
+        return
+    title = rows[0].title
+    kinds = {r.kind for r in rows} | ({"별표"} if t == "law" else set())
+    col = "id" if t == "doc" else "article"  # doc: drop every previous row of that title
+    for k in kinds:
+        keep = json.dumps([getattr(r, col) for r in rows if r.kind == k])
+        conn.execute(f"DELETE FROM sources WHERE kind=? AND title=? AND {col} NOT IN (SELECT value FROM json_each(?))",
+                     (k, title, keep))
+
+
 def refresh(conn, sources, cfg, fetchers=None):
     f = {**DEFAULT_FETCHERS, **(fetchers or {})}
     result = {}
     for src in sources:
         try:
             rows = _rows(src, cfg, f)
+            if not rows:
+                raise ValueError("no rows")
             for r in rows:
                 upsert_source(conn, r)
+            _prune(conn, src, rows)
             conn.commit()
             result[src["name"]] = f"ok:{len(rows)}"
         except Exception as e:
