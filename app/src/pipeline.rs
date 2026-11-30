@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 use crate::db::{Category, ChecklistItem, Product, Status};
 use crate::llm::{Llm, ToolSpec};
 use crate::required::{RequiredItems, PRODUCT_TYPES};

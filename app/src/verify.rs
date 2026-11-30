@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 use crate::llm::{Llm, ToolSpec};
 use crate::search::Source;
 use serde::Deserialize;

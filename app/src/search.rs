@@ -2,7 +2,6 @@ use anyhow::Result;
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
 
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub struct Source {
     pub id: String,
     pub kind: String,
@@ -31,7 +30,6 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Source> {
 }
 
 /// Current versions only (latest per kind/title/article with date <= today) that match the query.
-#[allow(dead_code)]
 pub fn search(c: &Connection, query: &str, limit: usize, today: &str) -> Result<Vec<Source>> {
     let terms: Vec<&str> = query.split_whitespace().collect();
     let long: Vec<String> = terms
@@ -66,12 +64,10 @@ pub fn search(c: &Connection, query: &str, limit: usize, today: &str) -> Result<
     Ok(rows)
 }
 
-#[allow(dead_code)]
 pub fn get_source(c: &Connection, id: &str) -> Result<Option<Source>> {
     Ok(c.query_row(&format!("SELECT {COLS} FROM sources WHERE id=?"), [id], row).optional()?)
 }
 
-#[allow(dead_code)]
 pub fn upcoming_change(c: &Connection, s: &Source, today: &str) -> Result<Option<String>> {
     let d: Option<String> = c.query_row(
         "SELECT MIN(effective_date) FROM sources WHERE kind=? AND title=? AND article=? AND effective_date > ?",
@@ -81,12 +77,10 @@ pub fn upcoming_change(c: &Connection, s: &Source, today: &str) -> Result<Option
     Ok(d.map(|d| format!("{d}부터 바뀜")))
 }
 
-#[allow(dead_code)]
 pub fn hs_exists(c: &Connection, code: &str) -> Result<bool> {
     Ok(c.query_row("SELECT EXISTS(SELECT 1 FROM sources WHERE kind='관세율' AND article=?)", [code], |r| r.get(0))?)
 }
 
-#[allow(dead_code)]
 pub fn grade_label(s: &Source) -> String {
     if s.kind == "해설" {
         format!("해설 자료 (게시일 {})", s.published_date.as_deref().unwrap_or(""))

@@ -9,12 +9,11 @@ fn init(conn: Connection) -> Result<Connection> {
     Ok(conn)
 }
 
-#[allow(dead_code)]
 pub fn open(path: &Path) -> Result<Connection> {
     init(Connection::open(path)?)
 }
 
-#[allow(dead_code)]
+#[cfg(test)]
 pub fn open_memory() -> Result<Connection> {
     init(Connection::open_in_memory()?)
 }
@@ -34,7 +33,7 @@ pub enum Status {
 }
 
 impl Category {
-    fn as_str(&self) -> &'static str {
+    pub fn as_str(&self) -> &'static str {
         match self {
             Self::Legal => "법적",
             Self::Tax => "세무",
@@ -52,7 +51,7 @@ impl Category {
 }
 
 impl Status {
-    fn as_str(&self) -> &'static str {
+    pub fn as_str(&self) -> &'static str {
         match self {
             Self::Verified => "확인됨",
             Self::NeedsCheck => "확인 필요",
@@ -73,7 +72,6 @@ fn bad(col: usize, s: String) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(col, rusqlite::types::Type::Text, format!("unknown value {s}").into())
 }
 
-#[allow(dead_code)]
 pub struct NewProduct {
     pub name: String,
     pub description: String,
@@ -83,7 +81,6 @@ pub struct NewProduct {
     pub target_age: Option<String>,
 }
 
-#[allow(dead_code)]
 pub struct Product {
     pub id: i64,
     pub name: String,
@@ -97,7 +94,6 @@ pub struct Product {
     pub last_error: Option<String>,
 }
 
-#[allow(dead_code)]
 #[derive(Clone)]
 pub struct ChecklistItem {
     pub category: Category,
@@ -111,7 +107,6 @@ pub struct ChecklistItem {
     pub upcoming_change: Option<String>,
 }
 
-#[allow(dead_code)]
 pub fn insert_product(c: &Connection, p: &NewProduct) -> Result<i64> {
     c.execute(
         "INSERT INTO products(name,description,material,powered,wireless,target_age,created_at)
@@ -142,20 +137,17 @@ fn product_row(r: &rusqlite::Row) -> Result<Product> {
     })
 }
 
-#[allow(dead_code)]
 pub fn get_product(c: &Connection, id: i64) -> Result<Option<Product>> {
     c.query_row(&format!("SELECT {PRODUCT_COLS} FROM products WHERE id=?"), [id], product_row)
         .optional()
 }
 
-#[allow(dead_code)]
 pub fn list_products(c: &Connection) -> Result<Vec<Product>> {
     c.prepare(&format!("SELECT {PRODUCT_COLS} FROM products ORDER BY id DESC"))?
         .query_map([], product_row)?
         .collect()
 }
 
-#[allow(dead_code)]
 pub fn set_classification(c: &Connection, id: i64, types: &[String], hs: &[String]) -> Result<()> {
     c.execute(
         "UPDATE products SET types_json=?, hs_json=? WHERE id=?",
@@ -164,13 +156,11 @@ pub fn set_classification(c: &Connection, id: i64, types: &[String], hs: &[Strin
     Ok(())
 }
 
-#[allow(dead_code)]
 pub fn set_error(c: &Connection, id: i64, err: Option<&str>) -> Result<()> {
     c.execute("UPDATE products SET last_error=? WHERE id=?", params![err, id])?;
     Ok(())
 }
 
-#[allow(dead_code)]
 pub fn save_checklist(c: &Connection, product_id: i64, items: &[ChecklistItem]) -> Result<()> {
     let tx = c.unchecked_transaction()?;
     tx.execute("DELETE FROM checklist_items WHERE product_id=?", [product_id])?;
@@ -195,7 +185,6 @@ pub fn save_checklist(c: &Connection, product_id: i64, items: &[ChecklistItem]) 
     tx.commit()
 }
 
-#[allow(dead_code)]
 pub fn load_checklist(c: &Connection, product_id: i64) -> Result<Vec<ChecklistItem>> {
     c.prepare(
         "SELECT category,action,explanation,source_id,quote,required_key,status,status_reason,upcoming_change

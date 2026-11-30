@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 use anyhow::{anyhow, bail, Result};
 use serde_json::{json, Value};
 use std::time::Duration;
