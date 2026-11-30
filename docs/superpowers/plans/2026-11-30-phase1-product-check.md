@@ -20,6 +20,7 @@
 - 화면 상단에 항상 "이 결과는 확인을 돕는 자료입니다. 최종 판단은 관세사·세무사에게 확인하세요."를 표시한다.
 - API 키는 `config.toml`(git 제외)에만 둔다. `config.example.toml`만 커밋한다.
 - Claude 모델 기본값 `claude-sonnet-5-5` (config로 변경 가능). 검증 호출은 생성 호출과 별도여야 한다.
+- 로컬 LLM(Ollama)은 분류와 검색어 만들기만 맡는다. 생성과 검증은 항상 Claude가 한다. 기본값: `ollama_url = "http://127.0.0.1:11434"`, `local_model = "qwen3:4b-instruct-2507-q4_K_M"`.
 - 테스트는 네트워크 없이 돈다(픽스처와 가짜 LLM). 실제 API는 명시된 스모크 단계에서만 쓴다.
 - 1단계 범위 밖: 제품 사진 입력(스펙에서 선택 사항), 재고·물류 화면(2단계), 사업기획서(3단계), 임베딩 검색(평가에서 키워드 검색이 부족하다고 나올 때).
 
@@ -294,7 +295,7 @@ def test_one_failing_source_does_not_wipe_or_stop(tmp_path):
 
 **Interfaces:**
 - Produces:
-  - `config::Config { db_path: PathBuf, anthropic_api_key: String, model: String }`, `config::load(path: &Path) -> anyhow::Result<Config>`
+  - `config::Config { db_path: PathBuf, anthropic_api_key: String, model: String, ollama_url: String, local_model: String }`, `config::load(path: &Path) -> anyhow::Result<Config>`. `ollama_url`과 `local_model`은 config에 없으면 Global Constraints의 기본값을 쓴다. `config.example.toml`에도 이 두 줄을 추가한다(Modify).
   - `db::open(path: &Path) -> rusqlite::Result<Connection>` (`include_str!("../../schema.sql")` 실행, foreign_keys ON). 테스트용 `db::open_memory()`.
   - `db::NewProduct { name, description, material: String, powered: bool, wireless: bool, target_age: Option<String> }`, `db::Product { id: i64, ..NewProduct 필드, types: Vec<String>, hs: Vec<String>, last_error: Option<String> }`
   - `db::insert_product(&Connection, &NewProduct) -> Result<i64>`, `get_product(&Connection, i64) -> Result<Option<Product>>`, `list_products(&Connection) -> Result<Vec<Product>>`, `set_classification(&Connection, id, &[String], &[String])`, `set_error(&Connection, id, Option<&str>)`
@@ -388,6 +389,7 @@ fn product_and_checklist_roundtrip() {
   - `llm::ToolSpec { name: &'static str, description: &'static str, input_schema: serde_json::Value }`
   - `trait llm::Llm { fn call_tool(&self, system: &str, user: &str, tool: &ToolSpec) -> anyhow::Result<serde_json::Value>; }`
   - `llm::Claude { api_key: String, model: String }`가 `Llm` 구현: `reqwest::blocking`으로 `POST https://api.anthropic.com/v1/messages`, 헤더 `x-api-key`, `anthropic-version: 2023-06-01`, `max_tokens: 8000`, `tools: [tool]`, `tool_choice: {"type":"tool","name": tool.name}`. 응답 `content`에서 `type=="tool_use"` 블록의 `input`을 돌려준다. HTTP 오류, 429, tool_use 없음은 모두 `Err`(본문 앞 300자 포함). 타임아웃 120초.
+  - `llm::Ollama { url: String, model: String }`가 `Llm` 구현: `POST {url}/api/chat`에 `{model, stream: false, format: tool.input_schema, messages: [{role:"system",content:system},{role:"user",content:user}], options: {temperature: 0}}`을 보내고, `message.content`를 JSON으로 파싱해 돌려준다. 연결이 실패하면 `Err("로컬 LLM(Ollama)에 연결할 수 없습니다. Ollama가 실행 중인지 확인하세요: …")`를 돌려준다. 타임아웃은 120초. 요청 본문은 `Ollama::body(&self, system, user, tool) -> Value`로, 응답 해석은 `Ollama::parse(resp: &str) -> anyhow::Result<Value>`로 분리해서 네트워크 없이 테스트한다.
   - `llm::FakeLlm(Mutex<VecDeque<anyhow::Result<Value>>>)` — `#[cfg(test)]`, `FakeLlm::new(Vec<anyhow::Result<Value>>)`, 호출마다 앞에서 하나씩 꺼낸다(비면 `Err`). `Mutex`라서 `Send + Sync`이므로 웹 테스트의 `AppState`에도 넣을 수 있다.
   - `required::RequiredItem { key: String, types: Vec<String>, category: String, action: String, basis: String, search: Vec<String>, reviewed: bool }`
   - `required::RequiredItems { items: Vec<RequiredItem> }`, `required::load(path) -> Result<RequiredItems>`, `RequiredItems::for_types(&self, types: &[String]) -> Vec<&RequiredItem>` (`"공통"` 항목은 항상 포함), `required::PRODUCT_TYPES: &[&str] = &["생활용품","전기용품","무선기기","어린이제품","화장품","생활화학제품","의약외품·의료기기 의심"]`
@@ -425,6 +427,22 @@ fn product_and_checklist_roundtrip() {
     assert!(keys.contains(&"customs.declaration".to_string()) && keys.contains(&"elec.kc".to_string()));
     assert!(!keys.contains(&"cosmetic.labeling".to_string()));
     for i in &r.items { for t in &i.types { assert!(t == "공통" || PRODUCT_TYPES.contains(&t.as_str()), "{t}"); } }
+}
+```
+
+`llm.rs` 테스트:
+
+```rust
+#[test] fn ollama_body_uses_schema_as_format() {
+    let o = Ollama { url: "http://x".into(), model: "m".into() };
+    let b = o.body("sys", "usr", &ToolSpec { name: "t", description: "d", input_schema: json!({"type":"object"}) });
+    assert_eq!(b["format"], json!({"type":"object"}));
+    assert_eq!(b["stream"], json!(false));
+    assert_eq!(b["messages"][0]["role"], "system");
+}
+#[test] fn ollama_parse_reads_content_json_and_rejects_garbage() {
+    assert_eq!(Ollama::parse(r#"{"message":{"content":"{\"a\":1}"}}"#).unwrap(), json!({"a":1}));
+    assert!(Ollama::parse(r#"{"message":{"content":"not json"}}"#).is_err());
 }
 ```
 
@@ -487,18 +505,21 @@ fn product_and_checklist_roundtrip() {
 - Consumes: `db::*`, `search::*`, `llm::*`, `required::*`, `verify::*`
 - Produces:
   - `pipeline::Classification { types: Vec<String>, hs_candidates: Vec<String> }`
-  - `pipeline::check_product(conn: &Connection, llm: &dyn Llm, req: &RequiredItems, p: &Product, today: &str) -> anyhow::Result<(Classification, Vec<ChecklistItem>)>`
+  - `pipeline::Llms<'a> { pub local: &'a dyn Llm, pub claude: &'a dyn Llm }`
+  - `pipeline::check_product(conn: &Connection, llms: &Llms, req: &RequiredItems, p: &Product, today: &str) -> anyhow::Result<(Classification, Vec<ChecklistItem>)>`
 
-순서와 결정 사항:
-1. **분류** — tool `classify_product` `{types: [string], hs_candidates: [string], reason}`. `PRODUCT_TYPES`에 없는 type은 버린다. type이 하나도 안 남으면 `["생활용품"]`. HS 후보는 숫자만 남겨 10자리인 것 중 `hs_exists`가 참인 것만 남긴다.
-2. **검색** — `req.for_types(types)`의 각 항목 `search` 단어들 + 제품명으로 `search(.., limit=8, today)`를 돌린다. id로 중복을 제거하고 최대 60개까지만 쓴다.
+순서와 결정 사항 (1과 2a는 `llms.local`, 3과 4는 `llms.claude`):
+1. **분류** (`local`) — tool `classify_product` `{types: [string], hs_candidates: [string], reason}`. `PRODUCT_TYPES`에 없는 type은 버린다. type이 하나도 안 남으면 `["생활용품"]`. HS 후보는 숫자만 남겨 10자리인 것 중 `hs_exists`가 참인 것만 남긴다. 분류 호출이 실패하면 `Err`를 돌려준다(R4).
+2. **검색**
+   - 2a. (`local`) tool `search_terms` `{terms: [string]}`로, 제품 정보를 보고 법령에서 찾을 만한 한국어 검색어를 최대 10개 만든다. 이 호출이 실패하거나 JSON이 깨지면 2a만 건너뛰고 계속한다.
+   - 2b. `req.for_types(types)`의 각 항목 `search` 단어들, 2a 검색어, 제품명으로 `search(.., limit=8, today)`를 돌린다. id로 중복을 제거하고 최대 60개까지만 쓴다.
 3. **생성** — tool `make_checklist` `{items: [DraftItem]}`. user 메시지에는 제품 정보, 분류, 전제("법인, 일반과세자, 회사가 직접 수입자로 정식 통관, 온라인·오프라인 동시 판매"), 필수 항목 key 목록(`key: action`), 검색된 근거(`[id] title article (시행일)\n원문`)를 넣는다. system: "주어진 근거 원문만 사용하라. 각 항목에 source_id와 원문에서 그대로 복사한 quote(15자 이상)를 넣어라. 근거가 없으면 source_id를 비워라. 필수 항목에 해당하면 required_key를 넣어라. explanation은 물류·법을 모르는 사람이 이해할 쉬운 말로 2~3문장." 생성 호출이 실패하면 `Err`를 돌려준다(Task 10이 화면에 표시).
 4. **검증** — `mechanical`을 통과한 항목만 `ai_check`에 보낸다. 둘 다 통과하면 `Verified`, 하나라도 실패하면 `NeedsCheck` + 사유.
 5. **시행 예정 개정** — source가 있는 항목마다 `upcoming_change`를 채운다.
 6. **누락 대조** — `for_types`의 key 중 어떤 항목의 `required_key`에도 없는 것은 `PossiblyMissing` 항목으로 추가한다(action=표의 action, explanation=`"필수 확인 항목인데 근거 자료에서 찾지 못했습니다. 기준: {basis}"`, status_reason=`reviewed`가 false면 `"필수 항목표 검토 전"`).
 7. 알 수 없는 category 문자열은 `Legal`로 처리하고, status_reason에 원래 값을 남긴다.
 
-- [ ] **Step 1: Write the failing tests** — `FakeLlm`에 분류/생성/검증 응답 3개를 순서대로 넣고, 시드 DB(`search` 테스트의 `seeded()` 재사용 가능하게 `pub(crate)`)로 실행한다.
+- [ ] **Step 1: Write the failing tests** — 로컬용 `FakeLlm`에는 분류와 검색어 응답 2개를, Claude용 `FakeLlm`에는 생성과 검증 응답 2개를 넣는다. 시드 DB는 `search` 테스트의 `seeded()`를 쓴다. 다음 테스트를 추가한다: 검색어 응답이 `Err`여도 `check_product`는 성공해야 한다(`search_terms_failure_is_skipped`).
 
 ```rust
 #[test] fn bad_source_becomes_needs_check_and_missing_required_added() {
@@ -532,7 +553,7 @@ fn product_and_checklist_roundtrip() {
 
 **Interfaces:**
 - Consumes: `config::load`, `db::*`, `pipeline::check_product`, `search::{get_source, grade_label}`, `required::load`, `llm::Claude`
-- Produces: `web::router(state: AppState) -> axum::Router`, `AppState { db_path: PathBuf, llm: Arc<dyn Llm + Send + Sync>, req: Arc<RequiredItems> }`. `main serve`는 `127.0.0.1:8787`에 바인딩하고 주소를 출력한다.
+- Produces: `web::router(state: AppState) -> axum::Router`, `AppState { db_path: PathBuf, local: Arc<dyn Llm + Send + Sync>, claude: Arc<dyn Llm + Send + Sync>, req: Arc<RequiredItems> }` (`main serve`는 config로 `Ollama`와 `Claude`를 만든다). `main serve`는 `127.0.0.1:8787`에 바인딩하고 주소를 출력한다.
 
 라우트:
 - `GET /` — 제품 목록(이름, 등록일, 항목 상태별 개수) + "새 제품" 링크
