@@ -1,0 +1,50 @@
+# 1단계 완료 기준용 예시 제품 6종. `cargo run -- eval`로 돌린다.
+
+[[case]]
+name = "책상용 USB 가습기"
+description = "책상 위에 올려두는 소형 초음파 가습기입니다. USB 케이블로 전원을 공급받으며 물탱크 용량은 300ml입니다. 일본 제조사 제품으로 개인 사무실과 침실에서 사용합니다."
+material = "플라스틱(ABS), 일부 실리콘"
+powered = true
+wireless = false
+expected_types = ["전기용품"]
+
+[[case]]
+name = "블루투스 스피커"
+description = "휴대용 블루투스 무선 스피커입니다. 내장 배터리를 USB-C로 충전하며 스마트폰과 블루투스로 연결해 음악을 재생합니다. 방수 기능은 없습니다."
+material = "플라스틱, 패브릭 그릴"
+powered = true
+wireless = true
+expected_types = ["전기용품", "무선기기"]
+
+[[case]]
+name = "만 3세 이상 원목 블록 장난감"
+description = "너도밤나무 원목으로 만든 쌓기 블록 50피스 세트입니다. 만 3세 이상 어린이를 대상으로 하며 수성 도료로 색을 입혔습니다. 일본 장난감 브랜드 제품입니다."
+material = "원목(너도밤나무), 수성 도료"
+powered = false
+wireless = false
+target_age = "만 3세 이상"
+expected_types = ["어린이제품"]
+
+[[case]]
+name = "스킨케어 로션"
+description = "얼굴과 몸에 바르는 보습 로션입니다. 용량은 200ml이며 히알루론산과 세라마이드를 함유한 일본 화장품 브랜드 제품입니다. 일반 소비자에게 판매합니다."
+material = "로션(액상), 플라스틱 용기"
+powered = false
+wireless = false
+expected_types = ["화장품"]
+
+[[case]]
+name = "주방세제"
+description = "식기와 조리도구를 닦는 주방용 액체 세제입니다. 용량은 500ml 펌프형 용기이며 계면활성제를 주성분으로 하는 일본산 제품입니다."
+material = "액체 세제, 플라스틱 용기"
+powered = false
+wireless = false
+expected_types = ["생활화학제품"]
+
+[[case]]
+name = "도자기 밥그릇"
+description = "일본 아리타 지역에서 만든 도자기 밥그릇입니다. 지름 12cm이며 일상 식사용으로 쓰는 식기입니다."
+material = "도자기"
+powered = false
+wireless = false
+expected_types = ["생활용품"]
