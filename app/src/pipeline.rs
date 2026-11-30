@@ -62,9 +62,8 @@ fn classify(llm: &dyn Llm, conn: &Connection, p: &Product) -> Result<Classificat
         if d.len() != 10 {
             continue;
         }
-        let dotted = format!("{}.{}.{}", &d[..4], &d[4..6], &d[6..]); // 관세율표 article 형식
-        if hs_exists(conn, &dotted)? && !hs_candidates.contains(&dotted) {
-            hs_candidates.push(dotted);
+        if hs_exists(conn, &d)? && !hs_candidates.contains(&d) {
+            hs_candidates.push(d);
         }
     }
     Ok(Classification { types, hs_candidates })
@@ -248,9 +247,9 @@ mod tests {
 
     #[test]
     fn bad_source_becomes_needs_check_and_missing_required_added() {
-        let (cl, items) = run(vec![classify(json!(["전기용품"]), json!(["8509.80.9000", "0000000000"])), terms()], vec![good_gen(), verdicts()]).unwrap();
+        let (cl, items) = run(vec![classify(json!(["전기용품"]), json!(["8509.80-9000", "0000000000", "85098090"])), terms()], vec![good_gen(), verdicts()]).unwrap();
         assert_eq!(cl.types, vec!["전기용품"]);
-        assert_eq!(cl.hs_candidates, vec!["8509.80.9000"]);
+        assert_eq!(cl.hs_candidates, vec!["8509809000"]);
         let decl = items.iter().find(|i| i.required_key.as_deref() == Some("customs.declaration")).unwrap();
         assert_eq!(decl.status, Status::Verified);
         assert!(items.iter().any(|i| i.status == Status::NeedsCheck && i.status_reason == "검색된 근거가 아닌 조문"));
