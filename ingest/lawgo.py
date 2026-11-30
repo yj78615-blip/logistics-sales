@@ -45,8 +45,11 @@ def parse_law(xml: str, kind: str) -> list[Row]:
                         f"https://www.law.go.kr/법령/{title}/{article}"))
     for b in root.iterfind("별표/별표단위"):
         article = f"별표 {int(_t(b, '별표번호'))}"
+        link = _t(b, "별표서식PDF파일링크")
+        url = ("https://www.law.go.kr" + link if link.startswith("/")
+               else link or f"https://www.law.go.kr/법령/{title}/{article}")
         rows.append(Row(f"별표:{law_id}:{article}:{base_eff}", "별표", title, article,
-                        _t(b, "별표제목"), base_eff, pub, _t(b, "별표서식PDF파일링크")))
+                        _t(b, "별표제목"), base_eff, pub, url))
     return rows
 
 

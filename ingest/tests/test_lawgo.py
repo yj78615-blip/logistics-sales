@@ -26,6 +26,7 @@ def test_parse_law_appendix_rows():
     rows = parse_law(read_fixture("law_sample.xml"), kind="시행규칙")
     apx = [r for r in rows if r.kind == "별표"]
     assert apx[0].article == "별표 1" and apx[0].url.endswith(".pdf")
+    assert apx[0].url.startswith("https://")
     assert apx[0].id == "별표:001556:별표 1:2024-01-01"
 
 
@@ -35,3 +36,10 @@ def test_parse_admrul():
     assert rows[0].effective_date and rows[0].title
     assert [r.article for r in rows] == ["제1조", "제2조"]
     assert rows[0].id == "행정규칙:2100000123456:제1조:2024-08-01"
+
+
+def test_appendix_empty_link_falls_back():
+    xml = read_fixture("law_sample.xml").replace(
+        "/LSW/flDownload.do?flSeq=1&amp;flNm=sample.pdf", "")
+    apx = [r for r in parse_law(xml, kind="시행규칙") if r.kind == "별표"]
+    assert apx[0].url == "https://www.law.go.kr/법령/관세법/별표 1"
