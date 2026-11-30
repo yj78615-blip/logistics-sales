@@ -1,5 +1,7 @@
 mod config;
 mod db;
+mod llm;
+mod required;
 mod search;
 
 fn main() {
