@@ -1,0 +1,172 @@
+# 초안: 모든 항목 reviewed=false. basis는 법령명만(조문은 법령 DB 확인 후 기재).
+
+[[items]]
+key = "customs.declaration"
+types = ["공통"]
+category = "법적"
+action = "수입신고"
+basis = "관세법"
+search = ["수입신고"]
+reviewed = false
+
+[[items]]
+key = "customs.confirm_items"
+types = ["공통"]
+category = "법적"
+action = "세관장확인대상 여부 확인"
+basis = "관세법"
+search = ["세관장확인"]
+reviewed = false
+
+[[items]]
+key = "customs.tariff"
+types = ["공통"]
+category = "세무"
+action = "관세율 확인(기본·RCEP 협정세율, 원산지증명 필요 여부)"
+basis = "관세법"
+search = ["관세율", "협정세율"]
+reviewed = false
+
+[[items]]
+key = "vat.import"
+types = ["공통"]
+category = "세무"
+action = "수입부가세 납부·매입세액 공제"
+basis = "부가가치세법"
+search = ["수입부가가치세"]
+reviewed = false
+
+[[items]]
+key = "vat.invoice"
+types = ["공통"]
+category = "세무"
+action = "세금계산서 발급"
+basis = "부가가치세법"
+search = ["세금계산서"]
+reviewed = false
+
+[[items]]
+key = "vat.return"
+types = ["공통"]
+category = "세무"
+action = "부가세 신고·납부"
+basis = "부가가치세법"
+search = ["부가가치세 신고"]
+reviewed = false
+
+[[items]]
+key = "origin.marking"
+types = ["공통"]
+category = "법적"
+action = "원산지 표시"
+basis = "대외무역법"
+search = ["원산지표시"]
+reviewed = false
+
+[[items]]
+key = "ecommerce.registration"
+types = ["공통"]
+category = "법적"
+action = "통신판매업 신고"
+basis = "전자상거래 등에서의 소비자보호에 관한 법률"
+search = ["통신판매업"]
+reviewed = false
+
+[[items]]
+key = "ecommerce.withdrawal"
+types = ["공통"]
+category = "법적"
+action = "청약철회 안내"
+basis = "전자상거래 등에서의 소비자보호에 관한 법률"
+search = ["청약철회"]
+reviewed = false
+
+[[items]]
+key = "ecommerce.display"
+types = ["공통"]
+category = "법적"
+action = "사업자·상품 정보 표시"
+basis = "전자상거래 등에서의 소비자보호에 관한 법률"
+search = ["신원정보 표시"]
+reviewed = false
+
+[[items]]
+key = "price.display"
+types = ["공통"]
+category = "법적"
+action = "오프라인 가격 표시"
+basis = "물가안정에 관한 법률"
+search = ["가격표시"]
+reviewed = false
+
+[[items]]
+key = "logistics.flow"
+types = ["공통"]
+category = "물류"
+action = "통관 후 입고·채널별 재고 배분 기록"
+basis = "관세법"
+search = ["보세운송", "반출신고"]
+reviewed = false
+
+[[items]]
+key = "elec.kc"
+types = ["전기용품", "생활용품"]
+category = "법적"
+action = "KC 안전인증·안전확인·공급자적합성확인 대상 여부와 표시"
+basis = "전기용품 및 생활용품 안전관리법"
+search = ["안전인증", "안전확인", "공급자적합성"]
+reviewed = false
+
+[[items]]
+key = "radio.conformity"
+types = ["무선기기"]
+category = "법적"
+action = "전파법 적합성평가"
+basis = "전파법"
+search = ["적합성평가"]
+reviewed = false
+
+[[items]]
+key = "child.kc"
+types = ["어린이제품"]
+category = "법적"
+action = "어린이제품 안전인증 등과 표시"
+basis = "어린이제품 안전 특별법"
+search = ["어린이제품 안전인증"]
+reviewed = false
+
+[[items]]
+key = "cosmetic.registration"
+types = ["화장품"]
+category = "법적"
+action = "화장품책임판매업 등록"
+basis = "화장품법"
+search = ["책임판매업"]
+reviewed = false
+
+[[items]]
+key = "cosmetic.labeling"
+types = ["화장품"]
+category = "법적"
+action = "화장품 표시·기재 사항"
+basis = "화장품법"
+search = ["표시 기재사항"]
+reviewed = false
+
+[[items]]
+key = "chem.safety"
+types = ["생활화학제품"]
+category = "법적"
+action = "안전확인대상생활화학제품 신고·승인과 표시"
+basis = "화학제품안전법"
+search = ["안전확인대상생활화학제품"]
+reviewed = false
+
+[[items]]
+key = "boundary.expert"
+types = ["의약외품·의료기기 의심"]
+category = "법적"
+action = "별도 허가 체계 해당 여부 전문가 확인"
+basis = "약사법"
+search = ["의약외품", "의료기기"]
+reviewed = false
