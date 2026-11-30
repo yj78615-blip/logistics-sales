@@ -3,6 +3,7 @@ mod db;
 mod llm;
 mod required;
 mod search;
+mod verify;
 
 fn main() {
     match std::env::args().nth(1).as_deref() {
