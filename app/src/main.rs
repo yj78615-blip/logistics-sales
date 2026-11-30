@@ -1,5 +1,6 @@
 mod config;
 mod db;
+mod search;
 
 fn main() {
     match std::env::args().nth(1).as_deref() {
