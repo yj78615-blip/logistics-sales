@@ -1,6 +1,7 @@
 mod config;
 mod db;
 mod llm;
+mod pipeline;
 mod required;
 mod search;
 mod verify;

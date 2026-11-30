@@ -41,7 +41,7 @@ impl Category {
             Self::Logistics => "물류",
         }
     }
-    fn parse(s: &str) -> Option<Self> {
+    pub(crate) fn parse(s: &str) -> Option<Self> {
         Some(match s {
             "법적" => Self::Legal,
             "세무" => Self::Tax,
