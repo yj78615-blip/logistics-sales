@@ -17,3 +17,10 @@ def test_new_effective_date_keeps_old_version(tmp_path):
     upsert_source(conn, Row(id="a", text="옛 내용", effective_date="2020-01-01", **base))
     upsert_source(conn, Row(id="b", text="새 내용", effective_date="2025-01-01", **base))
     assert conn.execute("select count(*) from sources").fetchone()[0] == 2
+
+def test_upsert_leaves_transaction_to_caller(tmp_path):
+    conn = connect(str(tmp_path / "t.db"))
+    upsert_source(conn, Row(id="r", kind="법률", title="관세법", article="제1조", text="본문",
+                            effective_date=None, published_date=None, url="u"))
+    conn.rollback()
+    assert conn.execute("select count(*) from sources").fetchone()[0] == 0

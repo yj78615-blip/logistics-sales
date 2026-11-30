@@ -26,7 +26,6 @@ def connect(path: str) -> sqlite3.Connection:
 
 
 def upsert_source(conn: sqlite3.Connection, row: Row) -> None:
-    # ponytail: commit per row, batch into one transaction if ingest gets slow.
     conn.execute(
         """INSERT INTO sources (id, kind, title, article, text, effective_date, published_date, url, fetched_at)
            VALUES (:id, :kind, :title, :article, :text, :effective_date, :published_date, :url, :fetched_at)
@@ -36,4 +35,3 @@ def upsert_source(conn: sqlite3.Connection, row: Row) -> None:
              url=excluded.url, fetched_at=excluded.fetched_at""",
         {**row.__dict__, "fetched_at": datetime.now(timezone.utc).isoformat()},
     )
-    conn.commit()
