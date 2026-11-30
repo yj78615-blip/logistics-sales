@@ -1,0 +1,153 @@
+[[source]]
+name = "관세법"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "관세법 시행령"
+type = "law"
+kind = "시행령"
+
+[[source]]
+name = "관세법 시행규칙"
+type = "law"
+kind = "시행규칙"
+
+[[source]]
+name = "대외무역법"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "대외무역법 시행령"
+type = "law"
+kind = "시행령"
+
+[[source]]
+name = "전자상거래 등에서의 소비자보호에 관한 법률"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "전자상거래 등에서의 소비자보호에 관한 법률 시행령"
+type = "law"
+kind = "시행령"
+
+[[source]]
+name = "부가가치세법"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "부가가치세법 시행령"
+type = "law"
+kind = "시행령"
+
+[[source]]
+name = "법인세법"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "법인세법 시행령"
+type = "law"
+kind = "시행령"
+
+[[source]]
+name = "전기용품 및 생활용품 안전관리법"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "전기용품 및 생활용품 안전관리법 시행령"
+type = "law"
+kind = "시행령"
+
+[[source]]
+name = "전기용품 및 생활용품 안전관리법 시행규칙"
+type = "law"
+kind = "시행규칙"
+
+[[source]]
+name = "전파법"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "전파법 시행령"
+type = "law"
+kind = "시행령"
+
+[[source]]
+name = "어린이제품 안전 특별법"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "어린이제품 안전 특별법 시행령"
+type = "law"
+kind = "시행령"
+
+[[source]]
+name = "어린이제품 안전 특별법 시행규칙"
+type = "law"
+kind = "시행규칙"
+
+[[source]]
+name = "화장품법"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "화장품법 시행규칙"
+type = "law"
+kind = "시행규칙"
+
+[[source]]
+name = "생활화학제품 및 살생물제의 안전관리에 관한 법률"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "생활화학제품 및 살생물제의 안전관리에 관한 법률 시행령"
+type = "law"
+kind = "시행령"
+
+[[source]]
+name = "약사법"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "의료기기법"
+type = "law"
+kind = "법률"
+
+[[source]]
+name = "원산지표시제도 운영에 관한 고시"
+type = "admrul"  # verify name
+
+[[source]]
+name = "관세법 제226조에 따른 세관장확인물품 및 확인방법 지정고시"
+type = "admrul"  # verify name
+
+[[source]]
+name = "가격표시제 실시요령"
+type = "admrul"  # verify name
+
+[[source]]
+name = "국세청 수입 부가가치세 해설"
+type = "doc"
+url = "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2227&cntntsId=7743"  # verify url
+published_date = "2025-01-01"
+
+[[source]]
+name = "국세청 세금계산서 해설"
+type = "doc"
+url = "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2228&cntntsId=7744"  # verify url
+published_date = "2025-01-01"
+
+[[source]]
+name = "관세율"
+type = "tariff"
+hs_prefixes = ["84", "85", "95", "33", "34", "69"]
