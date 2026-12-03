@@ -44,7 +44,7 @@ fn classify(llm: &dyn Llm, conn: &Connection, p: &Product) -> Result<Classificat
             "hs_candidates": {"type": "array", "items": {"type": "string"}},
             "reason": {"type": "string"}}, "required": ["types", "hs_candidates", "reason"]}),
     };
-    let sys = "일본에서 수입해 판매할 일반 소비재를 분류하라. types는 해당하는 것을 모두, hs_candidates는 HS 10자리 후보(숫자)를 적어라.";
+    let sys = "일본에서 수입해 판매할 일반 소비재를 분류하라. types는 해당하는 것을 모두, hs_candidates는 HS 10자리 후보(숫자)를 적어라. 섬유제품은 타월·양말·타이츠·레깅스·섬유 가방처럼 섬유로 만든 제품이다. 건강·미용 효능을 내세우는 제품은 의약외품·의료기기 의심도 함께 고려하라.";
     let v = llm.call_tool(sys, &product_info(p), &tool).map_err(|e| anyhow!("제품 분류 실패: {e}"))?;
     let mut types: Vec<String> = vec![];
     for t in str_list(&v, "types") {

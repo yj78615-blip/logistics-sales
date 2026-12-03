@@ -186,6 +186,18 @@ mod tests {
     }
 
     #[test]
+    fn example_cases_use_known_types() {
+        let cases = load_cases(std::path::Path::new("../eval/products.toml")).unwrap();
+        assert!(cases.len() >= 13);
+        for c in &cases {
+            assert!(!c.expected_types.is_empty(), "{}", c.name);
+            for t in &c.expected_types {
+                assert!(crate::required::PRODUCT_TYPES.contains(&t.as_str()), "{}: {t}", c.name);
+            }
+        }
+    }
+
+    #[test]
     fn score_flags_type_mismatch_without_failing() {
         let case = Case { expected_types: vec!["화장품".into()], ..dummy() };
         let rep = score(&seeded(), &case, &cls(&["생활용품"]), &[], &req());
