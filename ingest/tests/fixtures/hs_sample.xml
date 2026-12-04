@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- UNI-PASS API018 HS부호(hsSgnQry/searchHsSgn) 응답 형식(연계가이드 v4.2 p.52 예제 기준). 같은 HS가 세종별로 반복된다 -->
+<hsSgnSrchRtnVo><ntceInfo/><tCnt>3</tCnt>
+<hsSgnSrchRsltVo><qtyUt>U</qtyUt><hsSgn>6601910000</hsSgn><wghtUt>KG</wghtUt><englPrnm/><txrt>13</txrt><korePrnm>신축식 대를 가진 것</korePrnm><txtpSgn>A</txtpSgn></hsSgnSrchRsltVo>
+<hsSgnSrchRsltVo><qtyUt>U</qtyUt><hsSgn>6601910000</hsSgn><wghtUt>KG</wghtUt><englPrnm/><txrt>6.5</txrt><korePrnm>신축식 대를 가진 것</korePrnm><txtpSgn>FRCJP1</txtpSgn></hsSgnSrchRsltVo>
+<hsSgnSrchRsltVo><qtyUt>U</qtyUt><hsSgn>6601990000</hsSgn><wghtUt>KG</wghtUt><englPrnm/><txrt>13</txrt><korePrnm>기타</korePrnm><txtpSgn>A</txtpSgn></hsSgnSrchRsltVo>
+</hsSgnSrchRtnVo>
