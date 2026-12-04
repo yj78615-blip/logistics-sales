@@ -44,6 +44,8 @@ def parse_law(xml: str, kind: str) -> list[Row]:
         rows.append(Row(f"{kind}:{law_id}:{article}:{eff}", kind, title, article, text, eff, pub,
                         f"https://www.law.go.kr/법령/{title}/{article}"))
     for b in root.iterfind("별표/별표단위"):
+        if _t(b, "별표구분") == "서식":  # 신청서 등 양식. 같은 번호의 별표를 덮어쓰지 않도록 뺀다
+            continue
         num, branch = _t(b, "별표번호"), _t(b, "별표가지번호")
         if not num.isdigit() or (branch and not branch.isdigit()):
             continue

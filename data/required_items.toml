@@ -110,7 +110,7 @@ reviewed = false
 
 [[items]]
 key = "elec.kc"
-types = ["전기용품", "생활용품"]
+types = ["전기용품", "생활용품", "섬유제품"]
 category = "법적"
 action = "KC 안전인증·안전확인·공급자적합성확인 대상 여부와 표시"
 basis = "전기용품 및 생활용품 안전관리법"
@@ -169,4 +169,22 @@ category = "법적"
 action = "별도 허가 체계 해당 여부 전문가 확인"
 basis = "약사법"
 search = ["의약외품", "의료기기"]
+reviewed = false
+
+[[items]]
+key = "textile.labeling"
+types = ["섬유제품"]
+category = "법적"
+action = "섬유 혼용률·취급 방법 등 섬유제품 표시"
+basis = "전기용품 및 생활용품 안전관리법"
+search = ["섬유제품", "혼용률"]
+reviewed = false
+
+[[items]]
+key = "ad.claims"
+types = ["공통"]
+category = "법적"
+action = "상세페이지·포장의 효능·성능 표현(바이러스, 압박, 마사지 등) 검토"
+basis = "표시ㆍ광고의 공정화에 관한 법률"
+search = ["부당한 표시", "광고 실증"]
 reviewed = false

@@ -1,17 +1,8 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<tariffInfoQryRtnVo>
-  <tariffInfoQryRsltVo>
-    <hsSgn>8517130000</hsSgn>
-    <korePrnm>스마트폰</korePrnm>
-    <basicRate>8</basicRate>
-    <agreementRates>
-      <agreementRate><name>RCEP</name><rate>0</rate></agreementRate>
-      <agreementRate><name>한-미 FTA</name><rate>0</rate></agreementRate>
-    </agreementRates>
-  </tariffInfoQryRsltVo>
-  <tariffInfoQryRsltVo>
-    <hsSgn>8517.62-0000</hsSgn>
-    <korePrnm>무선통신기기</korePrnm>
-    <basicRate>0</basicRate>
-  </tariffInfoQryRsltVo>
-</tariffInfoQryRtnVo>
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- UNI-PASS API030 관세율 기본 조회(trrtQry/retrieveTrrt) 실제 응답 형식, 2026-12-04 호출 결과에서 일부 발췌 -->
+<trrtQryRtnVo><ntceInfo></ntceInfo><tCnt>4</tCnt>
+<trrtQryRsltVo><basePrc></basePrc><hsSgn>6601910000</hsSgn><prutXamt></prutXamt><trrtTpcd>A</trrtTpcd><trrtTpNm>기본세율</trrtTpNm><aplyEndDt>20261231</aplyEndDt><aplyStrtDt>20260101</aplyStrtDt><trrt>13</trrt></trrtQryRsltVo>
+<trrtQryRsltVo><basePrc></basePrc><hsSgn>6601910000</hsSgn><prutXamt></prutXamt><trrtTpcd>C</trrtTpcd><trrtTpNm>WTO협정세율</trrtTpNm><aplyEndDt>20261231</aplyEndDt><aplyStrtDt>20260101</aplyStrtDt><trrt>13</trrt></trrtQryRsltVo>
+<trrtQryRsltVo><basePrc></basePrc><hsSgn>6601910000</hsSgn><prutXamt></prutXamt><trrtTpcd>FAU1</trrtTpcd><trrtTpNm>한ㆍ호주 FTA협정세율(선택1)</trrtTpNm><aplyEndDt>20261231</aplyEndDt><aplyStrtDt>20260101</aplyStrtDt><trrt>0</trrt></trrtQryRsltVo>
+<trrtQryRsltVo><basePrc></basePrc><hsSgn>6601910000</hsSgn><prutXamt></prutXamt><trrtTpcd>FRCJP1</trrtTpcd><trrtTpNm>RCEP협정세율_일본(선택1)</trrtTpNm><aplyEndDt>20261231</aplyEndDt><aplyStrtDt>20260101</aplyStrtDt><trrt>6.5</trrt></trrtQryRsltVo>
+</trrtQryRtnVo>

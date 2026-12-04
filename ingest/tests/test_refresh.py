@@ -39,12 +39,22 @@ def test_appendix_pdf_filled_and_failure_keeps_title(tmp_path):
 
 def test_doc_and_tariff(tmp_path):
     conn = connect(str(tmp_path / "t.db"))
-    f = {"doc": lambda u: read_fixture("nts_guide.html").encode(),
-         "tariff": lambda p, k: read_fixture("tariff_sample.xml")}
+    f = {"doc": lambda u: read_fixture("nts_guide.html").encode(), **TARIFF_FETCHERS}
     r = refresh(conn, [{"name": "국세청", "type": "doc", "url": "http://x/a.html", "published_date": "2025-01-01"},
                        {"name": "local", "type": "doc", "path": str(FIX / "nts_guide.html"), "published_date": "2025-01-01"},
-                       {"name": "관세율", "type": "tariff", "hs_prefixes": ["84"]}], {"unipass_key": "k"}, f)
+                       TARIFF_SRC], TARIFF_CFG, f)
     assert all(v.startswith("ok:") and v != "ok:0" for v in r.values()), r
+
+
+# 키워드 → HS부호검색(hs) → 코드별 관세율(tariff). 6601990000은 관세율 결과가 없는 경우.
+TARIFF_SRC = {"name": "관세율", "type": "tariff", "keywords": ["양산"], "codes": ["6601910000"]}
+TARIFF_CFG = {"unipass_key": "tk", "unipass_hs_key": "hk"}
+EMPTY_TARIFF = '<trrtQryRtnVo><ntceInfo>조회된 관세율 정보가 없습니다.</ntceInfo><tCnt>0</tCnt></trrtQryRtnVo>'
+EMPTY_HS = '<hsSgnSrchRtnVo><ntceInfo/><tCnt>0</tCnt></hsSgnSrchRtnVo>'
+TARIFF_FETCHERS = {  # 코드(6601910000)로 찾아야만 우산 코드가 나온다. 키워드 '양산'은 결과 없음으로 둔다
+    "hs": lambda q, k: read_fixture("hs_sample.xml") if (q, k) == ("6601910000", "hk") else EMPTY_HS,
+    "tariff": lambda hs, k: read_fixture("tariff_sample.xml") if (hs, k) == ("6601910000", "tk") else EMPTY_TARIFF,
+}
 
 
 def test_reingest_removes_deleted_article(tmp_path):
@@ -60,15 +70,14 @@ def test_reingest_removes_deleted_article(tmp_path):
     assert conn.execute("select count(*) from sources where article='제12조의2'").fetchone()[0] == 1
 
 
-def test_reingest_tariff_removes_missing_codes_in_prefix(tmp_path):
+def test_reingest_tariff_keeps_only_fetched_codes(tmp_path):
     conn = connect(str(tmp_path / "t.db"))
-    for hs in ("8500000000", "9500000000"):
-        upsert_source(conn, Row(f"관세율:{hs}:2020-01-01", "관세율", "x", hs, "t", None, "2020-01-01", "u"))
+    upsert_source(conn, Row("관세율:8500000000:2020-01-01", "관세율", "x", "8500000000", "t", None, "2020-01-01", "u"))
+    upsert_source(conn, Row("old", "법률", "관세법", "제1조", "t", "2020-01-01", None, "u"))
     conn.commit()
-    src = [{"name": "관세율", "type": "tariff", "hs_prefixes": ["85"]}]
-    assert refresh(conn, src, {"unipass_key": "k"}, {"tariff": lambda p, k: read_fixture("tariff_sample.xml")})["관세율"] == "ok:2"
+    assert refresh(conn, [TARIFF_SRC], TARIFF_CFG, TARIFF_FETCHERS)["관세율"] == "ok:1"
     arts = {a for (a,) in conn.execute("select article from sources")}
-    assert arts == {"8517130000", "8517620000", "9500000000"}
+    assert arts == {"6601910000", "제1조"}
 
 
 def test_source_with_no_rows_is_error(tmp_path):

@@ -19,7 +19,16 @@ def fetch_bytes(url: str) -> bytes:
 
 
 DEFAULT_FETCHERS = {"law": lawgo.fetch_law, "admrul": lawgo.fetch_admrul,
-                    "doc": fetch_bytes, "tariff": unipass.fetch_tariff, "pdf": fetch_bytes}
+                    "doc": fetch_bytes, "hs": unipass.fetch_hs, "tariff": unipass.fetch_tariff, "pdf": fetch_bytes}
+
+
+def _tariff_rows(src, cfg, f):
+    codes = {}
+    # 키워드 검색은 HS 품명과 거의 그대로 일치해야 걸려서(우산 → 알팔파 종자) 상품별 10자리 코드도 직접 둔다.
+    for q in src.get("keywords", []) + src.get("codes", []):
+        codes.update(unipass.parse_hs(f["hs"](q, cfg["unipass_hs_key"])))
+    rows = (unipass.parse_tariff(f["tariff"](hs, cfg["unipass_key"]), hs, name) for hs, name in codes.items())
+    return [r for r in rows if r]
 
 
 def _doc_rows(src, f):
@@ -50,18 +59,16 @@ def _rows(src, cfg, f):
     if t == "doc":
         return _doc_rows(src, f)
     if t == "tariff":
-        return [r for p in src["hs_prefixes"] for r in unipass.parse_tariff(f["tariff"](p, cfg["unipass_key"]))]
+        return _tariff_rows(src, cfg, f)
     raise ValueError(f"unknown type {t}")
 
 
 def _prune(conn, src, rows):
     """Drop rows that vanished from the source (removed articles/sections/HS codes)."""
     t = src["type"]
-    if t == "tariff":
-        keep = json.dumps([r.article for r in rows])
-        for p in src["hs_prefixes"]:
-            conn.execute("DELETE FROM sources WHERE kind='관세율' AND substr(article, 1, ?) = ?"
-                         " AND article NOT IN (SELECT value FROM json_each(?))", (len(p), p, keep))
+    if t == "tariff":  # 관세율 출처는 하나뿐이라 이번에 받은 코드만 남긴다
+        conn.execute("DELETE FROM sources WHERE kind='관세율' AND article NOT IN (SELECT value FROM json_each(?))",
+                     (json.dumps([r.article for r in rows]),))
         return
     title = rows[0].title
     kinds = {r.kind for r in rows} | ({"별표"} if t == "law" else set())
