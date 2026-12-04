@@ -24,8 +24,9 @@ DEFAULT_FETCHERS = {"law": lawgo.fetch_law, "admrul": lawgo.fetch_admrul,
 
 def _tariff_rows(src, cfg, f):
     codes = {}
-    for kw in src["keywords"]:
-        codes.update(unipass.parse_hs(f["hs"](kw, cfg["unipass_hs_key"])))
+    # 키워드 검색은 HS 품명과 거의 그대로 일치해야 걸려서(우산 → 알팔파 종자) 상품별 10자리 코드도 직접 둔다.
+    for q in src.get("keywords", []) + src.get("codes", []):
+        codes.update(unipass.parse_hs(f["hs"](q, cfg["unipass_hs_key"])))
     rows = (unipass.parse_tariff(f["tariff"](hs, cfg["unipass_key"]), hs, name) for hs, name in codes.items())
     return [r for r in rows if r]
 

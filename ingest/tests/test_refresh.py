@@ -47,11 +47,12 @@ def test_doc_and_tariff(tmp_path):
 
 
 # 키워드 → HS부호검색(hs) → 코드별 관세율(tariff). 6601990000은 관세율 결과가 없는 경우.
-TARIFF_SRC = {"name": "관세율", "type": "tariff", "keywords": ["우산"]}
+TARIFF_SRC = {"name": "관세율", "type": "tariff", "keywords": ["양산"], "codes": ["6601910000"]}
 TARIFF_CFG = {"unipass_key": "tk", "unipass_hs_key": "hk"}
 EMPTY_TARIFF = '<trrtQryRtnVo><ntceInfo>조회된 관세율 정보가 없습니다.</ntceInfo><tCnt>0</tCnt></trrtQryRtnVo>'
-TARIFF_FETCHERS = {
-    "hs": lambda kw, k: read_fixture("hs_sample.xml") if k == "hk" else "",
+EMPTY_HS = '<hsSgnSrchRtnVo><ntceInfo/><tCnt>0</tCnt></hsSgnSrchRtnVo>'
+TARIFF_FETCHERS = {  # 코드(6601910000)로 찾아야만 우산 코드가 나온다. 키워드 '양산'은 결과 없음으로 둔다
+    "hs": lambda q, k: read_fixture("hs_sample.xml") if (q, k) == ("6601910000", "hk") else EMPTY_HS,
     "tariff": lambda hs, k: read_fixture("tariff_sample.xml") if (hs, k) == ("6601910000", "tk") else EMPTY_TARIFF,
 }
 

@@ -55,8 +55,10 @@ def _get(url: str, **params) -> str:
         return r.read().decode("utf-8")
 
 
-def fetch_hs(keyword: str, key: str) -> str:
-    return _get(HS_URL, crkyCn=key, prnm=keyword, koenTp="1")
+def fetch_hs(query: str, key: str) -> str:
+    """query가 HS 10자리면 코드로, 아니면 한글 물품명으로 검색한다."""
+    by = {"hsSgn": query} if len(query) == 10 and query.isdigit() else {"prnm": query}
+    return _get(HS_URL, crkyCn=key, koenTp="1", **by)
 
 
 def fetch_tariff(hs: str, key: str) -> str:

@@ -10,15 +10,15 @@ FIX = Path(__file__).parent / "fixtures"
 
 def test_parse_hs_dedupes_codes_with_names():
     assert parse_hs((FIX / "hs_sample.xml").read_text(encoding="utf-8")) == {
-        "6601910000": "신축식 대를 가진 것", "6601990000": "기타"}
+        "6601910000": "대가 절첩식(折疊式)인 것", "6601990000": "기타"}
 
 
 def test_parse_tariff_one_row_with_basic_wto_rcep_japan():
-    r = parse_tariff((FIX / "tariff_sample.xml").read_text(encoding="utf-8"), "6601910000", "신축식 대를 가진 것")
+    r = parse_tariff((FIX / "tariff_sample.xml").read_text(encoding="utf-8"), "6601910000", "대가 절첩식(折疊式)인 것")
     assert r.kind == "관세율" and r.article == "6601910000" and r.effective_date is None
     assert r.published_date == date.today().isoformat()
     assert r.id == f"관세율:6601910000:{r.published_date}"
-    assert r.text == "신축식 대를 가진 것 / 기본세율 13% / WTO협정세율 13% / RCEP협정세율_일본(선택1) 6.5%"
+    assert r.text == "대가 절첩식(折疊式)인 것 / 기본세율 13% / WTO협정세율 13% / RCEP협정세율_일본(선택1) 6.5%"
 
 
 def test_no_result_is_none_and_api_error_raises():
