@@ -114,3 +114,12 @@ material = "폴리에스터, 나일론 극세사"
 powered = false
 wireless = false
 expected_types = ["섬유제품"]
+
+[[case]]
+name = "시시베라 원터치 암막 양우산"
+description = "손잡이 버튼으로 펴고 접는 3단 자동 우산입니다. 바깥은 투톤 컬러 원단이고 안쪽은 검은 코팅이 되어 있어 비와 햇빛 모두에 씁니다. 일본 브랜드 제품입니다."
+material = "폴리에스터 원단, 안쪽 코팅, 금속 살대, 플라스틱 손잡이"
+powered = false
+wireless = false
+# 확인 필요: 섬유제품 표시 대상인지(관세 HS 6601 우산류), "UV 차단·암막" 표현의 실증 자료
+expected_types = ["생활용품"]
